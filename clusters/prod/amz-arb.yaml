@@ -1,0 +1,37 @@
+# amz-arb: Amazon arbitrage scanner (reads, scores and alerts only; it never
+# buys or lists). Manifests live in k8s/ of the app repo; every push to main
+# runs the tests, builds the image and bumps its tag there. The repo is
+# private, so Argo CD reads it over SSH with the deploy key sealed in
+# amz-arb-repo.sealed.yaml (ADR 0009). Everything is pinned to oracle2
+# (oracle runs the Claude remote-control session); arm64, multi-arch image.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: amz-arb
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:BenMcD23/amz-arb.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: amz-arb
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # The SealedSecret CRD comes from another Application; don't fail the
+      # dry run if this one syncs first.
+      - SkipDryRunOnMissingResource=true
+    # Also covers the first sync racing the repository credential: until the
+    # sealed credential has been decrypted, the repo reads as not found.
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
