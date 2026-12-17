@@ -30,6 +30,20 @@ with the first set of commands. No key needed.
 **If Tailscale is down:** `ssh oracle` and `ssh oracle2` go to the public
 IPs with the key `~/.ssh/id_ed25519_cluster` (aliases in `~/.ssh/config`).
 
+## Start a new app
+
+From a phone, ask Claude for `/new-project` and describe the idea. Or run:
+
+```bash
+scripts/new-app.sh <name> [--role interactive|edge|batch] [--db]
+```
+
+That creates a private repo from `app-template` with CI, seals its
+credentials, and opens a PR adding the Argo CD Application. Merge it and the
+app is live at `https://<name>.tail02e471.ts.net`. API keys go in
+`~/.config/new-app/secrets.env` on the node, then
+`scripts/seal-secret.sh <name> app-secrets KEY...`. See ADR 0011.
+
 Three-node k3s cluster with embedded etcd, meshed over Tailscale.
 Infrastructure as code: Terraform for the Oracle Cloud node, Ansible for
 host configuration, ArgoCD for workloads.
