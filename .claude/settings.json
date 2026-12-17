@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.config/new-app/secrets.env)",
+      "Edit(~/.config/new-app/secrets.env)",
+      "Bash(cat ~/.config/new-app/secrets.env)",
+      "Bash(cat /home/ubuntu/.config/new-app/secrets.env)"
+    ]
+  }
+}
