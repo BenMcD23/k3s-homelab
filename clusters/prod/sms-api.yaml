@@ -30,31 +30,3 @@ spec:
         duration: 30s
         factor: 2
         maxDuration: 10m
----
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: sms-api-dev
-  namespace: argocd
-spec:
-  project: default
-  source:
-    repoURL: https://github.com/BenMcD23/SMS_Scrapers_API.git
-    targetRevision: development
-    path: deploy/overlays/dev
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: sms-dev
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
-      - SkipDryRunOnMissingResource=true
-    retry:
-      limit: 10
-      backoff:
-        duration: 30s
-        factor: 2
-        maxDuration: 10m
