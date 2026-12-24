@@ -574,6 +574,24 @@ kubectl -n argocd get applications | grep "^pv-"   # what's up
 kubectl -n argocd logs deploy/preview-resolver     # why a label did nothing
 ```
 
+### Expedition Ops, and its phone app
+
+The same label on a pull request of Expedition Ops (DofE-app) gives
+([ADR 0011](docs/decisions/0011-expedition-previews.md)):
+
+```
+https://xp-<branch>-app.tail02e471.ts.net    open on the phone: Android app to install, gallery of its pages, logins
+https://xp-<branch>-web.tail02e471.ts.net    website and API
+```
+
+At most two run at once. It needs a token for the private repository and three
+public packages first: the ADR has the steps.
+
+```bash
+kubectl -n argocd get applications | grep "^xp-"
+kubectl -n xp-<branch> logs deploy/server -c prepare   # migrations and invented data
+```
+
 ## Decisions
 
 - [0001 — Embedded etcd, 3 servers, quorum 2](docs/decisions/0001-etcd-topology.md)
@@ -586,3 +604,4 @@ kubectl -n argocd logs deploy/preview-resolver     # why a label did nothing
 - [0008 — squadron becomes an agent; oracle2 takes its etcd vote](docs/decisions/0008-squadron-becomes-an-agent.md)
 - [0009 — Private app repositories](docs/decisions/0009-private-app-repositories.md)
 - [0010 — Preview stacks: any branch, on seeded data, by label](docs/decisions/0010-preview-stacks.md)
+- [0011 — Preview stacks for Expedition Ops, with its phone app](docs/decisions/0011-expedition-previews.md)

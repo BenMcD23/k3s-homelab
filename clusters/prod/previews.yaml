@@ -1,7 +1,8 @@
 # Preview stacks (ADR 0010): any branch of the API, SMS site or cadet portal,
 # on seeded data with the dev sign-in, on the tailnet. Label a pull request
 # `preview` to start one. This Application installs the machinery; the stacks
-# are Applications of their own, made by the ApplicationSet it installs.
+# are Applications of their own, made by the ApplicationSets it installs: one for
+# those three apps, one for Expedition Ops (ADR 0011).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

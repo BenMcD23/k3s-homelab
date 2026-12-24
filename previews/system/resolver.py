@@ -9,6 +9,12 @@ runs that branch's preview image when the repo has one, otherwise main's, so
 one label previews a change that spans repos as well as one that doesn't. The
 images are referenced by digest, so a push that moves the tag rolls the stack.
 
+Expedition Ops (ADR 0011) has stacks of its own, asked for with the input
+parameter app=expedition. Its repository is private and stands alone, so it
+differs in three ways: reading it takes a token, there is no main to fall back
+to, and the phone app's image may arrive after the rest. The two lists are
+worked out and cached apart: a failure of one never touches the other's stacks.
+
 Standard library only: it runs from a ConfigMap on the stock python image,
 with no image of its own to build.
 """
@@ -32,9 +38,20 @@ PARTS = {
     "site": ("BenMcD23/317_SMS_Site", "benmcd23/317_sms_site"),
     "portal": ("BenMcD23/317_Cadet_Portal", "benmcd23/317_cadet_portal"),
 }
+# The same for Expedition Ops: one private repository, so its token is read from
+# a file that appears when the optional Secret does, without a restart.
+EXPEDITION_REPO = "BenMcD23/DofE-app"
+EXPEDITION_PARTS = {
+    "api": "benmcd23/expedition-api",
+    "web": "benmcd23/expedition-web",
+}
+# Built last and only shown on a page of its own, so a stack starts without it.
+EXPEDITION_APP = "benmcd23/expedition-app"
+EXPEDITION_TOKEN_FILE = os.environ.get("EXPEDITION_TOKEN_FILE", "/secrets/expedition/token")
 LABEL = os.environ.get("PREVIEW_LABEL", "preview")
 # home has room for a few, not for every open pull request.
 MAX_STACKS = int(os.environ.get("MAX_STACKS", "3"))
+MAX_EXPEDITION_STACKS = int(os.environ.get("MAX_EXPEDITION_STACKS", "2"))
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 # Unauthenticated, GitHub allows 60 requests an hour and one answer costs
 # three, so it's cached long enough to stay under that. With a token, the
@@ -65,15 +82,16 @@ def _open(req: urllib.request.Request, timeout: float = 15):
     return urllib.request.urlopen(req, timeout=timeout)
 
 
-def labelled_prs(repo: str) -> list[dict]:
+def labelled_prs(repo: str, token: str | None = None) -> list[dict]:
     """Open pull requests in repo carrying the preview label, from branches in
     the repo itself: a fork's branch has no preview image to run."""
     req = urllib.request.Request(
         f"https://api.github.com/repos/{repo}/pulls?state=open&per_page=100",
         headers={"Accept": "application/vnd.github+json", "User-Agent": "preview-resolver"},
     )
-    if GITHUB_TOKEN:
-        req.add_header("Authorization", f"Bearer {GITHUB_TOKEN}")
+    token = token or GITHUB_TOKEN
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
     with _open(req) as res:
         pulls = json.load(res)
     return [
@@ -147,6 +165,67 @@ def stacks() -> list[dict]:
     return out
 
 
+def expedition_token() -> str:
+    """The token for the private repository, or "" while nobody has set one."""
+    try:
+        with open(EXPEDITION_TOKEN_FILE) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
+def expedition_stacks() -> list[dict]:
+    """One parameter set per Expedition Ops stack. Raises like stacks(), with
+    one exception: no token means previews of it are switched off."""
+    token = expedition_token()
+    if not token:
+        log.info("no token for %s, so it has no previews (ADR 0011)", EXPEDITION_REPO)
+        return []
+    prs = sorted(labelled_prs(EXPEDITION_REPO, token), key=lambda pr: pr["created_at"])
+    if len(prs) > MAX_EXPEDITION_STACKS:
+        waiting = ", ".join(pr["branch"] for pr in prs[MAX_EXPEDITION_STACKS:])
+        log.warning("expedition: running the oldest %d; waiting: %s", MAX_EXPEDITION_STACKS, waiting)
+
+    out = []
+    for pr in prs[:MAX_EXPEDITION_STACKS]:
+        tag = f"preview-{slug(pr['branch'])}"
+        params = {
+            "slug": slug(pr["branch"]),
+            "branch": pr["branch"],
+            "pullRequests": f"{EXPEDITION_REPO.split('/')[1]}#{pr['number']}",
+            "appImage": "",
+        }
+        for part, image in EXPEDITION_PARTS.items():
+            found = package_digest(image, tag)
+            if not found:
+                log.info("%s: %s:%s isn't built yet; waiting", pr["branch"], image, tag)
+                break
+            params[f"{part}Image"] = f"ghcr.io/{image}@{found}"
+        else:
+            try:
+                found = package_digest(EXPEDITION_APP, tag)
+            except urllib.error.HTTPError as e:
+                if e.code not in (401, 403):
+                    raise
+                found = None  # its first build is still running, or it isn't public
+            if found:
+                params["appImage"] = f"ghcr.io/{EXPEDITION_APP}@{found}"
+            out.append(params)
+    return out
+
+
+def package_digest(image: str, tag: str) -> str | None:
+    """digest(), for packages that start out private. ghcr.io refuses those the
+    same way as ones that don't exist, so the log says what to do about it. The
+    error still stands: a running stack mustn't vanish over it."""
+    try:
+        return digest(image, tag)
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            log.error("ghcr.io refuses %s: not pushed yet, or still private. Make the package public (ADR 0011)", image)
+        raise
+
+
 class Cache:
     """The last answer, reused for CACHE_SECONDS. Argo CD asks on its own
     schedule and on every ApplicationSet event, which would otherwise spend
@@ -167,6 +246,8 @@ class Cache:
 
 
 CACHE = Cache(stacks, CACHE_SECONDS)
+# Always has a token, so it needn't spare the anonymous limit.
+EXPEDITION_CACHE = Cache(expedition_stacks, 30)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -176,11 +257,16 @@ class Handler(BaseHTTPRequestHandler):
         if PLUGIN_TOKEN and self.headers.get("Authorization") != f"Bearer {PLUGIN_TOKEN}":
             return self._reply(403, {"error": "bad token"})
         try:
-            params = CACHE.get()
+            params = (EXPEDITION_CACHE if self._app() == "expedition" else CACHE).get()
         except Exception:
             log.exception("couldn't work out the stacks")
             return self._reply(500, {"error": "couldn't read GitHub or ghcr.io; see the resolver's log"})
         self._reply(200, {"output": {"parameters": params}})
+
+    def _app(self) -> str:
+        """Which ApplicationSet asks: its generator's input.parameters.app."""
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        return ((body.get("input") or {}).get("parameters") or {}).get("app", "")
 
     def do_GET(self):
         # Liveness only: deliberately doesn't touch GitHub.

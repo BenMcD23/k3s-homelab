@@ -1,0 +1,199 @@
+# The app's compose.yaml as one pod. Everything shares one life on purpose: the
+# database and the files are emptyDirs, so they must come and go together with
+# the data made in them. A new build starts a new pod with fresh data; a
+# container that crashes restarts and finds its data again.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxy
+  namespace: xp-{{ .Values.slug }}
+  labels:
+    {{- include "expedition.labels" . | nindent 4 }}
+data:
+  # infra/caddy/Caddyfile of the app, behind the Tailscale proxy.
+  Caddyfile: |
+    {
+      admin off
+      auto_https off
+      servers {
+        # The Tailscale proxy says who is asking. Otherwise everybody shares
+        # one rate limit.
+        trusted_proxies static private_ranges
+      }
+    }
+    :8080 {
+      encode zstd gzip
+      header -Server
+      # By the pod's own address: the API believes a proxy only on a private one.
+      handle /api/* {
+        reverse_proxy {$POD_IP}:8000 {
+          transport http {
+            keepalive 60s
+          }
+        }
+      }
+      handle {
+        reverse_proxy {$POD_IP}:3000
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+  namespace: xp-{{ .Values.slug }}
+  labels:
+    {{- include "expedition.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  # Starting includes pulling the images and making the data.
+  progressDeadlineSeconds: 1200
+  selector:
+    matchLabels:
+      app: server
+  template:
+    metadata:
+      labels:
+        app: server
+      annotations:
+        checksum/env: {{ include "expedition.apiEnv" . | sha256sum }}
+    spec:
+      {{- include "expedition.podSpec" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 10001
+      initContainers:
+        # The script that makes the database roles is the branch's own.
+        - name: files
+          image: {{ required "apiImage" .Values.apiImage }}
+          securityContext: { runAsUser: 10001 }
+          command: [cp, /preview/initdb/20-roles.sh, /initdb/]
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 500m, memory: 64Mi }
+          volumeMounts:
+            - { name: initdb, mountPath: /initdb }
+        # restartPolicy makes these two run beside the rest, started first.
+        - name: db
+          image: {{ .Values.postgresImage }}
+          restartPolicy: Always
+          securityContext: { runAsUser: 999, runAsGroup: 999 }
+          env:
+            - { name: POSTGRES_PASSWORD, value: postgres }
+            - { name: DB_OWNER_PASSWORD, value: owner }
+            - { name: DB_APP_PASSWORD, value: app }
+          # The last thing the set-up script does, as in compose.yaml.
+          startupProbe:
+            exec:
+              command: [sh, -c, "psql -h 127.0.0.1 -U postgres -d expedition_blank -tAc 'SELECT 1'"]
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: db, mountPath: /var/lib/postgresql }
+            - { name: initdb, mountPath: /docker-entrypoint-initdb.d/20-roles.sh, subPath: 20-roles.sh }
+        - name: storage
+          image: {{ .Values.storageImage }}
+          restartPolicy: Always
+          securityContext: { runAsUser: 65532 }
+          args: [server, /data]
+          env:
+            - { name: MINIO_ROOT_USER, value: expedition }
+            - { name: MINIO_ROOT_PASSWORD, value: expedition-dev }
+          startupProbe:
+            httpGet: { path: /minio/health/live, port: 9000 }
+            periodSeconds: 3
+            failureThreshold: 40
+          resources:
+            requests: { cpu: 10m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts:
+            - { name: storage, mountPath: /data }
+        - name: prepare
+          image: {{ .Values.apiImage }}
+          securityContext: { runAsUser: 10001 }
+          command: [/preview/prepare.sh]
+          env:
+            {{- include "expedition.apiEnv" . | nindent 12 }}
+            # Only here, as in compose.yaml: this role may change tables.
+            - { name: MIGRATION_DATABASE_URL, value: "postgresql+psycopg://expedition_owner:owner@127.0.0.1:5432/expedition" }
+            - { name: PREVIEW_ADMIN_KEY, value: {{ .Values.adminKey | quote }} }
+            - { name: STATE, value: /state }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: state, mountPath: /state }
+      containers:
+        - name: api
+          image: {{ .Values.apiImage }}
+          securityContext: { runAsUser: 10001 }
+          env:
+            {{- include "expedition.apiEnv" . | nindent 12 }}
+            - { name: WEB_CONCURRENCY, value: "1" }
+          readinessProbe:
+            httpGet: { path: /api/health, port: 8000 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { cpu: "1", memory: 512Mi }
+        - name: worker
+          image: {{ .Values.apiImage }}
+          securityContext: { runAsUser: 10001 }
+          command: [python, -m, expedition.worker]
+          env:
+            {{- include "expedition.apiEnv" . | nindent 12 }}
+          resources:
+            requests: { cpu: 25m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+        # Walks the teams of the live event, as /dev/simulator tells it to.
+        - name: simulator
+          image: {{ .Values.apiImage }}
+          securityContext: { runAsUser: 10001 }
+          command: [python, -B, /preview/simulator, "http://127.0.0.1:8000"]
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 250m, memory: 96Mi }
+        - name: web
+          image: {{ required "webImage" .Values.webImage }}
+          securityContext: { runAsUser: 1000 }
+          env:
+            - { name: APP_ENV, value: dev }
+          readinessProbe:
+            httpGet: { path: /sign-in, port: 3000 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+        - name: proxy
+          image: {{ .Values.proxyImage }}
+          securityContext: { runAsUser: 1000 }
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef: { fieldPath: status.podIP }
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { cpu: 250m, memory: 96Mi }
+          volumeMounts:
+            - { name: proxy, mountPath: /etc/caddy }
+      volumes:
+        - name: proxy
+          configMap: { name: proxy }
+        - { name: initdb, emptyDir: {} }
+        - { name: state, emptyDir: {} }
+        - name: db
+          emptyDir: { sizeLimit: 2Gi }
+        - name: storage
+          emptyDir: { sizeLimit: 1Gi }
+---
+{{ include "expedition.expose" (dict "root" . "part" "web" "app" "server" "port" 8080) }}
+---
+{{ include "expedition.expose" (dict "root" . "part" "files" "app" "server" "port" 9000) }}
