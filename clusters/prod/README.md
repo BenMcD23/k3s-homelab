@@ -19,7 +19,6 @@ Each file is a child Application, so each thing gets its own sync status:
 | `paper-basket.yaml` | Quarterly rebalance of the Trading-Research paper book (Alpaca paper account), a CronJob on squadron | `deploy/paper-basket/` in Trading-Research (**private**) |
 | `reddit-attention.yaml` | Reddit mention-count collector (ApeWisdom), research only, forward-only, on an oracle node | `deploy/reddit-attention/` in Trading-Research (**private**) |
 | `amz-arb.yaml` | Amazon arbitrage scanner (alerts only, never buys), own Postgres, everything pinned to oracle2 | `k8s/` in amz-arb (**private**) |
-| `song-bingo.yaml` | Song Bingo backend: which squares each phone has ticked, on home, public via Traefik | `backend/` in [Song-Bingo](https://github.com/BenMcD23/Song-Bingo) |
 | `previews.yaml` | Preview stacks: a branch of the API, SMS site and cadet portal on seeded data, started by a `preview` label ([ADR 0010](../../docs/decisions/0010-preview-stacks.md)) | `previews/` in this repo |
 | (same) | The same for Expedition Ops and its phone app, from DofE-app (**private**) ([ADR 0011](../../docs/decisions/0011-expedition-previews.md)) | `previews/expedition` in this repo |
 | `amz-arb-repo.sealed.yaml` | Not an Application: Argo CD's read-only deploy key for amz-arb (ADR 0009) | sealed here, like the one below |
