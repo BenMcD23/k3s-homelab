@@ -52,10 +52,19 @@ spec:
           volumeMounts:
             - name: script
               mountPath: /app
+            - name: expedition-token
+              mountPath: /secrets/expedition
+              readOnly: true
       volumes:
         - name: script
           configMap:
             name: preview-resolver-script
+        # Read access to Expedition Ops's private repository (ADR 0011). Until
+        # the Secret exists that app has no previews; the others don't notice.
+        - name: expedition-token
+          secret:
+            secretName: preview-resolver-expedition
+            optional: true
 ---
 apiVersion: v1
 kind: Service
@@ -82,8 +91,10 @@ data:
   requestTimeout: "60"
 ---
 # Not sealed on purpose: the plugin generator insists on a token, but the
-# resolver only ever answers with public facts (labels on public pull
-# requests, digests of public images), so this protects nothing.
+# resolver only answers inside the cluster, with labels on pull requests and
+# digests of public images. The one thing in there that isn't public is the
+# branch name and number of a labelled pull request of a private repo
+# (ADR 0011).
 apiVersion: v1
 kind: Secret
 metadata:

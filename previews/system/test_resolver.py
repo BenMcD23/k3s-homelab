@@ -7,7 +7,9 @@ GitHub and ghcr.io are faked at resolver._open; nothing touches the network.
 
 import io
 import json
+import os
 import subprocess
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -99,6 +101,7 @@ class SlugTest(unittest.TestCase):
     def test_fits_a_tailnet_name_with_its_prefix_and_suffix(self):
         s = resolver.slug("x" * 100)
         self.assertLessEqual(len(f"pv-{s}-portal"), 63)
+        self.assertLessEqual(len(f"xp-{s}-files"), 63)
 
 
 class StacksTest(unittest.TestCase):
@@ -176,6 +179,79 @@ class StacksTest(unittest.TestCase):
         self.assertEqual(seen, ["Bearer ghp_x"])
 
 
+class ExpeditionStacksTest(unittest.TestCase):
+    """The private repository of its own (ADR 0011)."""
+
+    REPO = resolver.EXPEDITION_REPO
+    TAGS = {**{image: {"preview-a", "preview-b", "preview-c"} for image in resolver.EXPEDITION_PARTS.values()}}
+
+    def run_with(self, fake, token="github_pat_x"):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "token")
+            if token is not None:
+                with open(path, "w") as f:
+                    f.write(token + "\n")
+            with mock.patch.object(resolver, "_open", fake), mock.patch.object(resolver, "EXPEDITION_TOKEN_FILE", path):
+                return resolver.expedition_stacks()
+
+    def test_without_a_token_it_is_off_and_asks_nobody(self):
+        fake = Fake(pulls={self.REPO: [pr(1, "a")]}, tags=self.TAGS)
+        self.assertEqual(self.run_with(fake, token=None), [])
+        self.assertEqual(fake.calls, [])
+
+    def test_a_labelled_branch_runs_its_own_images(self):
+        tags = {**self.TAGS, resolver.EXPEDITION_APP: {"preview-a"}}
+        fake = Fake(pulls={self.REPO: [pr(1, "a"), pr(2, "b", labels=())]}, tags=tags)
+        self.assertEqual(
+            self.run_with(fake),
+            [
+                {
+                    "slug": "a",
+                    "branch": "a",
+                    "pullRequests": "DofE-app#1",
+                    "apiImage": "ghcr.io/benmcd23/expedition-api@sha256:expedition-api-preview-a",
+                    "webImage": "ghcr.io/benmcd23/expedition-web@sha256:expedition-web-preview-a",
+                    "appImage": "ghcr.io/benmcd23/expedition-app@sha256:expedition-app-preview-a",
+                }
+            ],
+        )
+
+    def test_it_starts_before_the_phone_app_is_built(self):
+        pulls = {self.REPO: [pr(1, "a")]}
+        [stack] = self.run_with(Fake(pulls=pulls, tags=self.TAGS))
+        self.assertEqual(stack["appImage"], "")
+        # A package that was never pushed is refused rather than not found.
+        [stack] = self.run_with(Fake(pulls=pulls, tags=self.TAGS, errors={"expedition-app:pull": 403}))
+        self.assertEqual(stack["appImage"], "")
+
+    def test_a_branch_that_is_not_built_yet_waits_and_holds_nobody_up(self):
+        tags = {image: {"preview-b"} for image in resolver.EXPEDITION_PARTS.values()}
+        stacks = self.run_with(Fake(pulls={self.REPO: [pr(1, "a"), pr(2, "b")]}, tags=tags))
+        self.assertEqual([s["slug"] for s in stacks], ["b"])
+
+    def test_beyond_the_cap_the_newest_waits(self):
+        pulls = {self.REPO: [pr(n, b, created=f"2026-10-0{n}T00:00:00Z") for n, b in ((3, "c"), (1, "a"), (2, "b"))]}
+        self.assertEqual([s["slug"] for s in self.run_with(Fake(pulls=pulls, tags=self.TAGS))], ["a", "b"])
+
+    def test_failures_are_errors_not_an_empty_list(self):
+        pulls = {self.REPO: [pr(1, "a")]}
+        for errors in ({"/pulls": 401}, {"/pulls": 404}, {"expedition-api:pull": 403}, {"expedition-app/manifests": 500}):
+            with self.subTest(errors), self.assertRaises(urllib.error.HTTPError):
+                self.run_with(Fake(pulls=pulls, tags=self.TAGS, errors=errors))
+
+    def test_its_token_goes_to_github_only(self):
+        seen = []
+        fake = Fake(pulls={self.REPO: [pr(1, "a")]}, tags=self.TAGS)
+
+        def spy(req, timeout=15):
+            if "github_pat_x" in str(req.header_items()):
+                seen.append(req.full_url)
+            return fake(req, timeout)
+
+        self.run_with(spy)
+        self.assertEqual(seen, [f"https://api.github.com/repos/{self.REPO}/pulls?state=open&per_page=100"])
+
+
 class CacheTest(unittest.TestCase):
     def test_reuses_an_answer_until_it_expires(self):
         now, calls = [0.0], []
@@ -211,8 +287,9 @@ class HandlerTest(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def post(self, token="", path="/api/v1/getparams.execute"):
-        req = urllib.request.Request(self.url + path, data=b'{"input":{"parameters":{}}}', method="POST")
+    def post(self, token="", path="/api/v1/getparams.execute", app=None):
+        body = json.dumps({"input": {"parameters": {"app": app} if app else {}}}).encode()
+        req = urllib.request.Request(self.url + path, data=body, method="POST")
         if token:
             req.add_header("Authorization", f"Bearer {token}")
         try:
@@ -233,6 +310,17 @@ class HandlerTest(unittest.TestCase):
         with mock.patch.object(resolver, "CACHE", cache), mock.patch.object(resolver, "PLUGIN_TOKEN", ""):
             code, _ = self.post()
         self.assertEqual(code, 500)
+
+    def test_each_app_gets_its_own_list_and_its_own_failures(self):
+        sms = mock.Mock(get=mock.Mock(return_value=[{"slug": "a"}]))
+        expedition = mock.Mock(get=mock.Mock(side_effect=OSError("token expired")))
+        with (
+            mock.patch.object(resolver, "CACHE", sms),
+            mock.patch.object(resolver, "EXPEDITION_CACHE", expedition),
+            mock.patch.object(resolver, "PLUGIN_TOKEN", ""),
+        ):
+            self.assertEqual(self.post(app="expedition")[0], 500)
+            self.assertEqual(self.post(), (200, {"output": {"parameters": [{"slug": "a"}]}}))
 
     def test_a_wrong_token_is_refused(self):
         with mock.patch.object(resolver, "PLUGIN_TOKEN", "s"):

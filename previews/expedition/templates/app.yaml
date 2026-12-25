@@ -1,0 +1,41 @@
+{{- /* What a phone opens first: the Android app to install, the gallery of its
+     pages and the logins. Its own pod, because its image arrives later than the
+     rest and must not restart the server, which would start the data again. */ -}}
+{{- if .Values.appImage }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: xp-{{ .Values.slug }}
+  labels:
+    {{- include "expedition.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+    spec:
+      {{- include "expedition.podSpec" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: app
+          image: {{ .Values.appImage }}
+          env:
+            - { name: PREVIEW_URL, value: {{ include "expedition.url" (dict "root" . "part" "web") | quote }} }
+            - { name: PREVIEW_BRANCH, value: {{ .Values.branch | quote }} }
+            - { name: PREVIEW_ADMIN_KEY, value: {{ .Values.adminKey | quote }} }
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { cpu: 250m, memory: 96Mi }
+---
+{{ include "expedition.expose" (dict "root" . "part" "app" "app" "app" "port" 8080) }}
+{{- end }}

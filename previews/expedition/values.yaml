@@ -1,0 +1,23 @@
+# Filled in per stack by the ApplicationSet, from the resolver's answer.
+slug: ""
+branch: ""
+pullRequests: ""
+# Images by digest, so a new build of the branch rolls the pods.
+apiImage: ""
+webImage: ""
+# Empty until the phone app's page has been built, a few minutes after the rest.
+appImage: ""
+
+# The same as in the app's compose.yaml.
+postgresImage: postgis/postgis:18-3.6@sha256:4a43e3c3e5d55b9208240fc71db543b79c638766280c625a425bd0a2390989c4
+storageImage: cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+proxyImage: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+
+# The admin's two-step key, the same in every preview so that an authenticator
+# app needs it once. Not a secret: it opens invented data, and the page hands
+# it to anyone on the tailnet.
+adminKey: PREVIEWPREVIEWPREVIEWPREVIEWPREV
+
+# As in ../stack/values.yaml. The app's preview-image.yml builds the web
+# address into the phone app, so change it there too.
+tailnet: tail02e471.ts.net
