@@ -1,0 +1,23 @@
+# Song Bingo's backend: remembers which squares each phone has ticked, so the
+# host can check a card. The site itself is on Vercel, which forwards /api
+# here. On home; if it is down the game still plays and the host checks by hand.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: song-bingo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/BenMcD23/Song-Bingo.git
+    targetRevision: main
+    path: backend
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: song-bingo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
