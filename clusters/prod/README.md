@@ -21,6 +21,8 @@ Each file is a child Application, so each thing gets its own sync status:
 | `amz-arb.yaml` | Amazon arbitrage scanner (alerts only, never buys), own Postgres, everything pinned to oracle2 | `k8s/` in amz-arb (**private**) |
 | `previews.yaml` | Preview stacks: a branch of the API, SMS site and cadet portal on seeded data, started by a `preview` label ([ADR 0010](../../docs/decisions/0010-preview-stacks.md)) | `previews/` in this repo |
 | (same) | The same for Expedition Ops and its phone app, from DofE-app (**private**) ([ADR 0011](../../docs/decisions/0011-expedition-previews.md)) | `previews/expedition` in this repo |
+| `expedition.yaml` | Expedition Ops, production settings, tailnet only, on oracle with its backups on home | `k8s/` in DofE-app (**private**) |
+| `expedition-repo.sealed.yaml` | Not an Application: Argo CD's read-only deploy key for DofE-app (ADR 0009) | sealed here, like the one below |
 | `amz-arb-repo.sealed.yaml` | Not an Application: Argo CD's read-only deploy key for amz-arb (ADR 0009) | sealed here, like the one below |
 | `trading-research-repo.sealed.yaml` | Not an Application: Argo CD's read-only deploy key for Trading-Research ([ADR 0009](../../docs/decisions/0009-private-app-repositories.md)) | sealed here, by the command below |
 
