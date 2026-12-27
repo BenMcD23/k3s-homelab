@@ -605,3 +605,4 @@ kubectl -n xp-<branch> logs deploy/server -c prepare   # migrations and invented
 - [0009 — Private app repositories](docs/decisions/0009-private-app-repositories.md)
 - [0010 — Preview stacks: any branch, on seeded data, by label](docs/decisions/0010-preview-stacks.md)
 - [0011 — Preview stacks for Expedition Ops, with its phone app](docs/decisions/0011-expedition-previews.md)
+- [0012 — CI runners of our own](docs/decisions/0012-ci-runners.md)

@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid
+dockerd >/var/log/dockerd.log 2>&1 &
+for _ in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 1; done
+
+cd /home/runner
+if [ ! -e actions/.runner ]; then
+  [ -d actions ] || cp -r /opt/runner actions
+  mkdir -p android tools && chown runner:runner /home/runner && chown -R runner:runner actions android tools
+  yes | sudo -u runner /opt/android-tools/cmdline-tools/bin/sdkmanager --sdk_root=/home/runner/android --licenses >/dev/null || true
+  (cd actions && sudo -u runner ./config.sh --unattended --replace --url "https://github.com/$REPO" --token "$RUNNER_TOKEN" \
+    --name "$(hostname)" --no-default-labels --labels "self-hosted,$LABELS")
+fi
+unset RUNNER_TOKEN
+cd actions
+exec sudo -u runner --preserve-env=ANDROID_HOME,ANDROID_SDK_ROOT,JAVA_HOME_21_X64,RUNNER_TOOL_CACHE,ACTIONS_RUNNER_HOOK_JOB_STARTED,ACTIONS_RUNNER_HOOK_JOB_COMPLETED ./run.sh

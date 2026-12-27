@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart the VM of the CI runners every night
+[Timer]
+OnCalendar=*-*-* 04:40
+[Install]
+WantedBy=timers.target
