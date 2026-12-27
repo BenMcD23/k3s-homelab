@@ -46,33 +46,42 @@ repository, sealed as `preview-resolver-expedition` in `argocd`. The resolver
 reads it from a mounted file, so it is picked up without a restart. Without
 the Secret, Expedition Ops has no previews, and nothing else changes.
 
-**The images are public**, as in ADR 0009: `expedition-api`, `expedition-web`
-and `expedition-app`.
+**The images are private** (`expedition-api`, `expedition-web` and
+`expedition-app`), because the code in them is. This was "public" at first, as
+in ADR 0009. ghcr.io takes only a classic token with `read:packages`, which can
+read every package on the account. It is sealed twice: beside the other token as
+`registry`, for the resolver to look up digests, and as `ghcr-pull` in the
+chart, for the kubelet. The second is sealed cluster-wide, because each stack
+has a namespace of its own.
 
-## Setting it up, once
-1. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new):
-   only the DofE-app repository, permission **Pull requests: Read-only**.
-2. Seal it, commit the file and merge it. The first line keeps the token out
-   of the shell's history:
+## Replacing the tokens
+Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new)
+(only the DofE-app repository, **Pull requests: Read-only**) and a
+[classic one](https://github.com/settings/tokens/new?scopes=read:packages) with
+only `read:packages`. Then seal them, commit both files and merge. `read` keeps
+the tokens out of the shell's history:
 
-   ```bash
-   read -rs TOKEN
-   kubectl create secret generic preview-resolver-expedition -n argocd \
-       --from-literal=token="$TOKEN" --dry-run=client -o yaml \
-     | kubeseal -o yaml > clusters/prod/preview-resolver-expedition.sealed.yaml
-   unset TOKEN
-   ```
-3. Label a pull request, wait for its "Preview images" workflow, then make each
-   of the three packages public: package settings, "Change visibility".
-   ghcr.io makes them private, because the repository is.
+```bash
+read -rs TOKEN; read -rs REGISTRY
+kubectl create secret generic preview-resolver-expedition -n argocd \
+    --from-literal=token="$TOKEN" --from-literal=registry="$REGISTRY" \
+    --dry-run=client -o yaml \
+  | kubeseal -o yaml > clusters/prod/preview-resolver-expedition.sealed.yaml
+kubectl create secret docker-registry ghcr-pull --docker-server=ghcr.io \
+    --docker-username=BenMcD23 --docker-password="$REGISTRY" \
+    --dry-run=client -o yaml \
+  | kubeseal --scope cluster-wide -o yaml     # its encryptedData goes into
+                                              # previews/expedition/templates/ghcr-pull.sealed.yaml
+unset TOKEN REGISTRY
+```
 
 ## Consequences
 - **Two stacks at most** (`MAX_EXPEDITION_STACKS`). One is limited to about
   2.4Gi and used 0.5Gi when it was tried. With three SMS stacks the limits add
   up to 9.3Gi of home's 16GB. All of it runs at the `preview` priority.
-- **Anyone can download the images**, and so read the app's code in them.
-  Nothing secret may be built in.
-- **When the token expires**, running stacks stay and new labels do nothing.
+- **The registry token can read every package on the account**, and anyone who
+  can read Secrets in this cluster can read it.
+- **When a token expires**, running stacks stay and new labels do nothing.
   The resolver's log shows a 401.
 - **Removing the Secret deletes the running stacks**, since that is how to
   switch these previews off.

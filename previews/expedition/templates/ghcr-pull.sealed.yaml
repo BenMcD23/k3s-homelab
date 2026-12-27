@@ -1,0 +1,19 @@
+# Pulls the private images (ADR 0011). Sealed cluster-wide, because each preview
+# has a namespace of its own.
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  annotations:
+    sealedsecrets.bitnami.com/cluster-wide: "true"
+  name: ghcr-pull
+  namespace: xp-{{ .Values.slug }}
+spec:
+  encryptedData:
+    .dockerconfigjson: AgAMm8CP5ASglX3iLKskf3mVedY5tw16crFMVGoTNbxX30hXaJa+TYDDIZRHcMvMUVtGKWTcYnY0ecUkJlelVkd2pGiOeITgQXSNhY+Nudbl/4zfOoTyz3FIhdmBUCNPcGpZbkDoLw8Q8Qsz5x17F5NRaq4yjknFHhBIWJ7ARxUIroBUf2HKvihvf61vxYsF4rATcT9i1GLqeGBUiVGVaCxRgyZ98h1p5hc/Xrwn33FtCQCaX1U2EfVntImj3auZvNnqn1gD4GieRuwopCvpHwyO6JR3TTdlZtNVUE8FuijwEXaELVJaVAIRopYyzO8UGyO1FLm41ansT60coC2F/xtXu54b7orJNo12+xs7ylyyN9PZzclUwz/Nfoywe1mZUzHnHj7wye3T5+F7/5mrj4alcYuUNlGMZCHBvwMRrOFMkSViGcD0QiFPKIYWBUJuTKsT0mxtvgn7b2sMtxci0maXjx9O4PgTlTdICig/t/Xep9gLtXyC+FzxqbV99ZISkrcWwwOkoKx+dEdd05YxXOACzptuvG33R3I8wgvjRvn/Gorhyt7OaMxkjiSaDkoZ0w7W3yiqYjxkjS+a329/Iz/7rcpuPgAfzPw3o2AKPqYwwSVKVBZSrQ8ejjvIc24v3Twn5qK/Ur+v8ml5k8xB39LmLRGj01z5UFet54CihCcgjlnKv3cULsYhNDGGR62j3KTbf3nZfGeHh9venI4Ec8//B6aIQ5JdKC/Oh2Rxr2zeF9/oRQSCg5HaVjXgpwfdxX1Oq+TgRi7bsoTrdFbZlNDP0JMV3O+wsJcnHqEO2zDLqMjA/+X18YlMYam9lHVYd8WtUmFo64ujjkMlXx7TRMWOPHy/31ET/GjxA7TcKB9h+8aUqZb6Uukg8C50wzTusoL8Bey036+3XCapfOwN8RZjHU3FSzWviSP3kvnjNNQo4H3JEKG43mPd
+  template:
+    metadata:
+      annotations:
+        sealedsecrets.bitnami.com/cluster-wide: "true"
+      name: ghcr-pull
+    type: kubernetes.io/dockerconfigjson
