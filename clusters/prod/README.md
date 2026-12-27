@@ -17,6 +17,7 @@ Each file is a child Application, so each thing gets its own sync status:
 | `cert-manager.yaml` | cert-manager and the `letsencrypt` ClusterIssuer (HTTP-01 via Traefik) | upstream Helm chart |
 | `paper-basket.yaml` | Quarterly rebalance of the Trading-Research paper book (Alpaca paper account), a CronJob on squadron | `deploy/paper-basket/` in Trading-Research (**private**) |
 | `reddit-attention.yaml` | Reddit mention-count collector (ApeWisdom), research only, forward-only, on an oracle node | `deploy/reddit-attention/` in Trading-Research (**private**) |
+| `ftlt-logs.yaml` | Two daily forward logs of the ftlt strategy, CronJobs on oracle2, no orders; image loaded by script | `deploy/ftlt-logs/` in Trading-Research (**private**) |
 | `previews.yaml` | Preview stacks: a branch of the API, SMS site and cadet portal on seeded data, started by a `preview` label ([ADR 0010](../../docs/decisions/0010-preview-stacks.md)) | `previews/` in this repo |
 | (same) | The same for Expedition Ops and its phone app, from DofE-app (**private**) ([ADR 0011](../../docs/decisions/0011-expedition-previews.md)) | `previews/expedition` in this repo |
 | `expedition.yaml` | Expedition Ops, production settings, tailnet only, on oracle with its backups on home | `k8s/` in DofE-app (**private**) |
