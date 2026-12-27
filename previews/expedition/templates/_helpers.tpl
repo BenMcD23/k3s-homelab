@@ -62,4 +62,13 @@ spec:
 - { name: S3_ENDPOINT_URL, value: "http://127.0.0.1:9000" }
 # Browsers download files straight from the store.
 - { name: S3_PUBLIC_ENDPOINT_URL, value: {{ include "expedition.url" (dict "root" . "part" "files") | quote }} }
+{{ include "expedition.siteEnv" . }}
+{{- end -}}
+
+{{- /* The website, sign-up and paying. The web app needs them as well: it
+     decides from them which pages there are. "fake" is /dev/payments. */ -}}
+{{- define "expedition.siteEnv" -}}
+- { name: SIGN_UP_OPEN, value: "true" }
+- { name: SUPPORT_EMAIL, value: support@example.org }
+- { name: PAYMENTS_PROVIDER, value: fake }
 {{- end -}}

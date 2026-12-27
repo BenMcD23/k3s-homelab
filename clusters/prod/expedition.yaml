@@ -1,0 +1,34 @@
+# Expedition Ops, production settings, on the tailnet only (no Funnel, no
+# Traefik). Manifests live in k8s/ of DofE-app, which is private: Argo CD
+# reads it with the deploy key in expedition-repo.sealed.yaml (ADR 0009).
+# Everything runs on oracle except the backups, which are kept on home. The
+# images are loaded onto the nodes by k8s/release.sh there, not pulled.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: expedition
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:BenMcD23/DofE-app.git
+    # Back to main once the pull request that adds k8s/ is merged. Its CI
+    # can't run while the account's GitHub Actions are blocked.
+    targetRevision: feature/cluster-production
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: expedition
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # The SealedSecret CRD comes from another Application.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
