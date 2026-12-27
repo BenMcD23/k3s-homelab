@@ -13,5 +13,9 @@ if [ ! -e actions/.runner ]; then
     --name "$(hostname)" --no-default-labels --labels "self-hosted,$LABELS")
 fi
 unset RUNNER_TOKEN
+# The Android build otherwise compiles as much at once as there are processors, and runs out of memory beside the tests of "light".
+# These win over the settings of the project.
+sudo -u runner mkdir -p .gradle
+printf '%s\n' org.gradle.parallel=false org.gradle.workers.max=2 kotlin.daemon.jvmargs=-Xmx1g | sudo -u runner tee .gradle/gradle.properties >/dev/null
 cd actions
 exec sudo -u runner --preserve-env=ANDROID_HOME,ANDROID_SDK_ROOT,JAVA_HOME_21_X64,RUNNER_TOOL_CACHE,ACTIONS_RUNNER_HOOK_JOB_STARTED,ACTIONS_RUNNER_HOOK_JOB_COMPLETED ./run.sh
