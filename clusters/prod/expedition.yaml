@@ -12,9 +12,7 @@ spec:
   project: default
   source:
     repoURL: git@github.com:BenMcD23/DofE-app.git
-    # Back to main once the pull request that adds k8s/ is merged. Its CI
-    # can't run while the account's GitHub Actions are blocked.
-    targetRevision: feature/cluster-production
+    targetRevision: main
     path: k8s
   destination:
     server: https://kubernetes.default.svc
