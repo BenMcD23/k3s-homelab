@@ -1,0 +1,24 @@
+# The two daily ftlt forward logs (research only: they record and cannot trade).
+# Manifests are in deploy/ftlt-logs of Trading-Research. Pinned to oracle2 by
+# name, because role=edge also matches oracle, which runs Expedition Ops. The
+# image is loaded by deploy/ftlt-logs/release.sh, not a registry.
+# Follows the feature branch until Trading-Research#44 merges, then set
+# targetRevision to main. Deleting the branch first breaks syncing.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ftlt-logs
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:BenMcD23/Trading-Research.git
+    targetRevision: feature/ml-batch-2
+    path: deploy/ftlt-logs
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: trading-research
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
