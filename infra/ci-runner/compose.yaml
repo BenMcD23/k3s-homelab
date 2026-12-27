@@ -1,0 +1,23 @@
+# Inside the VM. Two runners, each with a Docker of its own, so that two jobs can both start a stack on the same ports.
+# "heavy" takes only the browser tests and the Android build, so those two never run at once: together they need too much memory.
+name: runners
+x-runner: &runner
+  build: .
+  image: ci-runner
+  privileged: true # for the Docker inside. The VM is what keeps it away from the node
+  init: true
+  restart: always
+  shm_size: 1g
+  stop_grace_period: 30s
+services:
+  heavy:
+    <<: *runner
+    hostname: home-heavy
+    environment: { REPO: "${REPO:-}", RUNNER_TOKEN: "${RUNNER_TOKEN:-}", LABELS: heavy }
+    volumes: [heavy-docker:/var/lib/docker, heavy-home:/home/runner]
+  light:
+    <<: *runner
+    hostname: home-light
+    environment: { REPO: "${REPO:-}", RUNNER_TOKEN: "${RUNNER_TOKEN:-}", LABELS: light }
+    volumes: [light-docker:/var/lib/docker, light-home:/home/runner]
+volumes: { heavy-docker: , heavy-home: , light-docker: , light-home: }
