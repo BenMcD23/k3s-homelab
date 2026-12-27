@@ -11,8 +11,9 @@ nothing ran at all. The tests start whole Docker stacks, one of them on ports
 and its database if they run on home.
 
 ## Decision
-**A virtual machine on home** (Incus), not a pod: 8 processors, 8GiB, 40GiB. A
-job can take all of it and no more. The rest of the node comes first for the
+**A virtual machine on home** (Incus), not a pod: 8 processors, 8GiB, 55GiB. A
+job can take all of it and no more. (It was 40GiB until the first Android build
+filled it.) The rest of the node comes first for the
 processor (`CPUWeight`), and the disk is limited, because etcd shares it.
 
 **The VM reaches the internet and nothing else.** An Incus network ACL rejects

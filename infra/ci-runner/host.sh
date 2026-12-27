@@ -32,7 +32,7 @@ if ! incus info ci >/dev/null 2>&1; then
   incus init images:ubuntu/24.04/cloud ci --vm --no-profiles --storage default \
     -c limits.cpu=8 -c limits.memory=8GiB -c boot.autostart=true
   incus config device add ci eth0 nic network=cibr0 name=eth0
-  incus config device override ci root size=40GiB 2>/dev/null || incus config device set ci root size=40GiB
+  incus config device override ci root size=55GiB 2>/dev/null || incus config device set ci root size=55GiB
   # etcd is on the same disk and needs it to be quick.
   incus config device set ci root limits.read=300MB limits.write=150MB
   incus config set ci cloud-init.user-data - <cloud-init.yaml
