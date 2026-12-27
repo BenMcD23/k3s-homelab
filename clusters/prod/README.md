@@ -23,6 +23,7 @@ Each file is a child Application, so each thing gets its own sync status:
 | (same) | The same for Expedition Ops and its phone app, from DofE-app (**private**) ([ADR 0011](../../docs/decisions/0011-expedition-previews.md)) | `previews/expedition` in this repo |
 | `expedition.yaml` | Expedition Ops, production settings, tailnet only, on oracle with its backups on home | `k8s/` in DofE-app (**private**) |
 | `expedition-repo.sealed.yaml` | Not an Application: Argo CD's read-only deploy key for DofE-app (ADR 0009) | sealed here, like the one below |
+| `preview-resolver-expedition.sealed.yaml` | Not an Application: the tokens the preview resolver reads DofE-app and its images with (ADR 0011) | sealed here, by the commands in the ADR |
 | `amz-arb-repo.sealed.yaml` | Not an Application: Argo CD's read-only deploy key for amz-arb (ADR 0009) | sealed here, like the one below |
 | `trading-research-repo.sealed.yaml` | Not an Application: Argo CD's read-only deploy key for Trading-Research ([ADR 0009](../../docs/decisions/0009-private-app-repositories.md)) | sealed here, by the command below |
 

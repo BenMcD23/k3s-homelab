@@ -5,6 +5,7 @@
 GitHub and ghcr.io are faked at resolver._open; nothing touches the network.
 """
 
+import base64
 import io
 import json
 import os
@@ -187,11 +188,17 @@ class ExpeditionStacksTest(unittest.TestCase):
 
     def run_with(self, fake, token="github_pat_x"):
         with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, "token")
+            path, registry = os.path.join(folder, "token"), os.path.join(folder, "registry")
             if token is not None:
                 with open(path, "w") as f:
                     f.write(token + "\n")
-            with mock.patch.object(resolver, "_open", fake), mock.patch.object(resolver, "EXPEDITION_TOKEN_FILE", path):
+                with open(registry, "w") as f:
+                    f.write("ghp_y\n")
+            with (
+                mock.patch.object(resolver, "_open", fake),
+                mock.patch.object(resolver, "EXPEDITION_TOKEN_FILE", path),
+                mock.patch.object(resolver, "EXPEDITION_REGISTRY_FILE", registry),
+            ):
                 return resolver.expedition_stacks()
 
     def test_without_a_token_it_is_off_and_asks_nobody(self):
@@ -250,6 +257,20 @@ class ExpeditionStacksTest(unittest.TestCase):
 
         self.run_with(spy)
         self.assertEqual(seen, [f"https://api.github.com/repos/{self.REPO}/pulls?state=open&per_page=100"])
+
+    def test_the_registry_token_only_signs_in_to_the_registry(self):
+        basic = "Basic " + base64.b64encode(b"x:ghp_y").decode()
+        seen = []
+        fake = Fake(pulls={self.REPO: [pr(1, "a")]}, tags=self.TAGS)
+
+        def spy(req, timeout=15):
+            if req.get_header("Authorization") == basic:
+                seen.append(req.full_url)
+            return fake(req, timeout)
+
+        self.run_with(spy)
+        images = [*resolver.EXPEDITION_PARTS.values(), resolver.EXPEDITION_APP]
+        self.assertEqual(seen, [f"https://ghcr.io/token?scope=repository:{i}:pull" for i in images])
 
 
 class CacheTest(unittest.TestCase):

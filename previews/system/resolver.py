@@ -19,6 +19,7 @@ Standard library only: it runs from a ConfigMap on the stock python image,
 with no image of its own to build.
 """
 
+import base64
 import json
 import logging
 import os
@@ -48,6 +49,8 @@ EXPEDITION_PARTS = {
 # Built last and only shown on a page of its own, so a stack starts without it.
 EXPEDITION_APP = "benmcd23/expedition-app"
 EXPEDITION_TOKEN_FILE = os.environ.get("EXPEDITION_TOKEN_FILE", "/secrets/expedition/token")
+# Beside it: a classic token with read:packages, because its images are private.
+EXPEDITION_REGISTRY_FILE = os.environ.get("EXPEDITION_REGISTRY_FILE", "/secrets/expedition/registry")
 LABEL = os.environ.get("PREVIEW_LABEL", "preview")
 # home has room for a few, not for every open pull request.
 MAX_STACKS = int(os.environ.get("MAX_STACKS", "3"))
@@ -107,12 +110,16 @@ def labelled_prs(repo: str, token: str | None = None) -> list[dict]:
     ]
 
 
-def digest(image: str, tag: str) -> str | None:
+def digest(image: str, tag: str, registry_token: str = "") -> str | None:
     """The digest ghcr.io has for image:tag, or None if there is no such tag.
 
     Only a 404 means "no image". Any other failure raises, so the caller can
     tell a branch that was never built from a registry it couldn't reach."""
-    with _open(urllib.request.Request(f"https://ghcr.io/token?scope=repository:{image}:pull")) as res:
+    login = urllib.request.Request(f"https://ghcr.io/token?scope=repository:{image}:pull")
+    if registry_token:
+        # ghcr.io looks at the token only, whatever the user name.
+        login.add_header("Authorization", "Basic " + base64.b64encode(f"x:{registry_token}".encode()).decode())
+    with _open(login) as res:
         token = json.load(res)["token"]
     req = urllib.request.Request(
         f"https://ghcr.io/v2/{image}/manifests/{tag}",
@@ -165,10 +172,10 @@ def stacks() -> list[dict]:
     return out
 
 
-def expedition_token() -> str:
-    """The token for the private repository, or "" while nobody has set one."""
+def read_token(path: str) -> str:
+    """A token of the private repository, or "" while nobody has set one."""
     try:
-        with open(EXPEDITION_TOKEN_FILE) as f:
+        with open(path) as f:
             return f.read().strip()
     except FileNotFoundError:
         return ""
@@ -177,7 +184,7 @@ def expedition_token() -> str:
 def expedition_stacks() -> list[dict]:
     """One parameter set per Expedition Ops stack. Raises like stacks(), with
     one exception: no token means previews of it are switched off."""
-    token = expedition_token()
+    token = read_token(EXPEDITION_TOKEN_FILE)
     if not token:
         log.info("no token for %s, so it has no previews (ADR 0011)", EXPEDITION_REPO)
         return []
@@ -207,7 +214,7 @@ def expedition_stacks() -> list[dict]:
             except urllib.error.HTTPError as e:
                 if e.code not in (401, 403):
                     raise
-                found = None  # its first build is still running, or it isn't public
+                found = None  # its first build is still running
             if found:
                 params["appImage"] = f"ghcr.io/{EXPEDITION_APP}@{found}"
             out.append(params)
@@ -215,14 +222,14 @@ def expedition_stacks() -> list[dict]:
 
 
 def package_digest(image: str, tag: str) -> str | None:
-    """digest(), for packages that start out private. ghcr.io refuses those the
-    same way as ones that don't exist, so the log says what to do about it. The
-    error still stands: a running stack mustn't vanish over it."""
+    """digest(), for private packages. A refusal is most likely an expired token,
+    so the log says so. The error still stands: a running stack mustn't vanish
+    over it."""
     try:
-        return digest(image, tag)
+        return digest(image, tag, read_token(EXPEDITION_REGISTRY_FILE))
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
-            log.error("ghcr.io refuses %s: not pushed yet, or still private. Make the package public (ADR 0011)", image)
+            log.error("ghcr.io refuses %s: is the registry token missing or expired? (ADR 0011)", image)
         raise
 
 

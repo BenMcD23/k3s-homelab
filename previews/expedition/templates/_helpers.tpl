@@ -12,6 +12,8 @@ preview.317atc.co.uk/branch: {{ .Values.slug | quote }}
 nodeSelector:
   role: interactive
 priorityClassName: preview
+imagePullSecrets:
+  - name: ghcr-pull
 # Nothing here talks to Kubernetes.
 automountServiceAccountToken: false
 enableServiceLinks: false

@@ -584,8 +584,8 @@ https://xp-<branch>-app.tail02e471.ts.net    open on the phone: Android app to i
 https://xp-<branch>-web.tail02e471.ts.net    website and API
 ```
 
-At most two run at once. It needs a token for the private repository and three
-public packages first: the ADR has the steps.
+At most two run at once. It reads the private repository and its private
+images with two sealed tokens: the ADR says how to replace them.
 
 ```bash
 kubectl -n argocd get applications | grep "^xp-"
