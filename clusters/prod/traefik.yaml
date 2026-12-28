@@ -31,10 +31,19 @@ spec:
     # Each oracle node serves only from its own copy. By default it shares
     # visitors with the other node's, so with one node dead the survivor sent
     # half of them there too until Kubernetes noticed (~50s), and failed the
-    # load balancer's health checks itself (power-loss test, 2026-12-28).
+    # load balancer's health checks itself (power-loss tests, 2026-12-28).
+    # It has to be the *internal* policy: visitors arrive through k3s's svclb
+    # pod, so they count as pod traffic, which externalTrafficPolicy ignores.
     service:
       spec:
-        externalTrafficPolicy: Local
+        externalTrafficPolicy: Cluster
+        internalTrafficPolicy: Local
+    # Without a request it is last in line for the node's one CPU, and stopped
+    # answering for 20s while a dead node's pods started up beside it.
+    resources:
+      requests:
+        cpu: 100m
+        memory: 100Mi
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
