@@ -37,6 +37,12 @@ ACL
 incus network show cibr0 >/dev/null 2>&1 || incus network create cibr0 \
   ipv4.address=10.77.0.1/24 ipv4.nat=true ipv6.address=none security.acls=ci
 
+# ufw (squadron has it) drops what comes in, and the rules of Incus cannot overrule it: the VM would get no address.
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+  ufw allow in on cibr0 to any port 67 proto udp >/dev/null
+  ufw allow in on cibr0 to any port 53 >/dev/null
+fi
+
 if ! incus info ci >/dev/null 2>&1; then
   incus init images:ubuntu/24.04/cloud ci --vm --no-profiles --storage default \
     -c limits.cpu=8 -c limits.memory=8GiB -c boot.autostart=true
