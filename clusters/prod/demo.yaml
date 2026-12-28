@@ -1,0 +1,34 @@
+# The public demo of the SMS site and cadet portal (ADR 0010, "The demo"): the
+# preview chart with a passcode sign-in, on made-up data. An Application of its
+# own, not a labelled pull request, so merging or closing one can't take it down.
+# Needs the hand-made Secret `demo-people` in pv-demo. Images are pinned: a new
+# build doesn't restart the demo, which would wipe what people have entered.
+# No finalizer, so removing this file leaves the namespace and its Secret.
+# To end it: `sudo tailscale funnel reset` on oracle2, delete this file, set
+# demo.slug to "" in previews/stack/values.yaml, `kubectl delete ns pv-demo`.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/BenMcD23/k3s-homelab.git
+    targetRevision: main
+    path: previews/stack
+    helm:
+      valuesObject:
+        slug: demo
+        branch: main
+        pullRequests: ""
+        apiImage: ghcr.io/benmcd23/sms_scrapers_api@sha256:d0c4c35850423b850155c7f039632cf733d34b1398388c92504c5b94840cc56b
+        siteImage: ghcr.io/benmcd23/317_sms_site@sha256:9503d10350a8d9483c6ff1c99699765c6cfb8e1c3cdb9bdd907252156abfe71e
+        portalImage: ghcr.io/benmcd23/317_cadet_portal@sha256:c31711e535a29f364ccca9cee0d4288fe3985709ac252b53fd46ddfec311c49f
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pv-demo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

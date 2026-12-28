@@ -68,7 +68,10 @@ for a slot rather than displacing a stack someone is looking at.
 
 **The demo** is the one exception to "no Funnel". The stack named by
 `demo.slug` in `previews/stack/values.yaml` is for a room of people whose phones
-aren't on the tailnet. It differs in three ways:
+aren't on the tailnet. It is an Application of its own (`clusters/prod/demo.yaml`,
+namespace `pv-demo`), not a labelled pull request: it was one until 2026-12-28,
+when merging that pull request took it offline and deleted its Secret. It
+differs in three ways:
 
 - The API reads `DEMO_PEOPLE_FILE`, which refuses the dev sign-in and asks for a
   passcode and a name. The file is the Secret `demo-people` in the stack's
@@ -81,8 +84,7 @@ aren't on the tailnet. It differs in three ways:
   can't reach pods on another node by itself
   (`previews/stack/templates/demo-relay.yaml`). The operator's proxy pods can't: their MTU makes Funnel crawl
   or fail (`clusters/prod/traefik.yaml`).
-- Taking it down is by hand too: `sudo tailscale funnel reset` on oracle2, then
-  set `demo.slug` to `""`, then remove the label, which deletes the Secret.
+- Taking it down is by hand too, in the order given in `clusters/prod/demo.yaml`.
 
 ## Consequences
 - **Only labelled pull requests build an image**, so most branches never

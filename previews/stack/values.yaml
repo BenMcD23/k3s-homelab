@@ -17,7 +17,7 @@ tailnet: tail02e471.ts.net
 # `tailscale funnel` (Funnel only offers these three), each going to a relay on
 # its loopback (templates/demo-relay.yaml).
 demo:
-  slug: feature-magical-mccarthy-do35ks
+  slug: demo # clusters/prod/demo.yaml
   node: oracle2
   host: k8s-node-655057.tail02e471.ts.net
   ports:
