@@ -34,8 +34,16 @@ spec:
             # Derived from the slug, so a re-render never logs everyone out.
             # It guards nothing the login page doesn't already hand out: the
             # dev buttons sign anyone on the tailnet in, to seeded data.
+            # The demo is public, and the slug is too, so it gets a random one.
             - name: AUTH_SECRET
+              {{- if include "stack.isDemo" $root }}
+              valueFrom:
+                secretKeyRef:
+                  name: demo-people
+                  key: auth-secret
+              {{- else }}
               value: {{ printf "preview-%s-%s" $root.Values.slug $part | sha256sum | quote }}
+              {{- end }}
             - name: AUTH_URL
               value: {{ include "stack.url" (dict "root" $root "part" $part) }}
             - name: AUTH_TRUST_HOST

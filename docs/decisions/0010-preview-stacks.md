@@ -66,6 +66,22 @@ ApplicationSet generators can express.
 **At most three stacks** (`MAX_STACKS`). Beyond that, the newest label waits
 for a slot rather than displacing a stack someone is looking at.
 
+**The demo** is the one exception to "no Funnel". The stack named by
+`demo.slug` in `previews/stack/values.yaml` is for a room of people whose phones
+aren't on the tailnet. It differs in three ways:
+
+- The API reads `DEMO_PEOPLE_FILE`, which refuses the dev sign-in and asks for a
+  passcode and a name. The file is the Secret `demo-people` in the stack's
+  namespace, with keys `people.json` and `auth-secret`. It is made by hand and
+  isn't in git, sealed or not: it holds real names, some of under-18s. Without
+  it no pod starts, so the stack can't be public with the dev sign-in on.
+- It has no Ingresses. oracle2's own tailscaled publishes the three Services
+  with `tailscale funnel --bg`, on ports 443 (SMS site), 8443 (portal) and
+  10000 (API). The operator's proxy pods can't: their MTU makes Funnel crawl
+  or fail (`clusters/prod/traefik.yaml`).
+- Taking it down is by hand too: `sudo tailscale funnel reset` on oracle2, then
+  set `demo.slug` to `""`, then remove the label, which deletes the Secret.
+
 ## Consequences
 - **Only labelled pull requests build an image**, so most branches never
   cost a build or ghcr.io storage. The price is a wait: a new label runs

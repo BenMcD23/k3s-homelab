@@ -36,6 +36,11 @@ spec:
             # everything else (ENV=dev, fake auth, email and scheduler off).
             - name: CORS_ORIGINS
               value: {{ include "stack.url" (dict "root" . "part" "sms") }}
+            {{- if include "stack.isDemo" . }}
+            # Turns the dev sign-in off and the named, passcoded one on.
+            - name: DEMO_PEOPLE_FILE
+              value: /demo/people.json
+            {{- end }}
           ports:
             - containerPort: 8000
           # Seeding runs before the server listens, about a minute on home.
@@ -58,7 +63,23 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            {{- if include "stack.isDemo" . }}
+            - name: demo-people
+              mountPath: /demo
+              readOnly: true
+            {{- end }}
       volumes:
+        {{- if include "stack.isDemo" . }}
+        # Made by hand, never committed: it holds real names. Not optional, so
+        # without it the API never starts, rather than starting with the dev
+        # sign-in on a public address.
+        - name: demo-people
+          secret:
+            secretName: demo-people
+            items:
+              - key: people.json
+                path: people.json
+        {{- end }}
         - name: data
           emptyDir:
             sizeLimit: 256Mi

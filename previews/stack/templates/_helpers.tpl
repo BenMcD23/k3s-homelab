@@ -1,7 +1,19 @@
 {{- /* Tailnet device names. pv- groups them in the Tailscale admin console;
      the resolver keeps the slug short enough for the longest one to fit 63. */ -}}
 {{- define "stack.host" -}}pv-{{ required "slug" .root.Values.slug }}-{{ .part }}{{- end -}}
-{{- define "stack.url" -}}https://{{ include "stack.host" . }}.{{ .root.Values.tailnet }}{{- end -}}
+{{- define "stack.url" -}}
+{{- if include "stack.isDemo" .root -}}
+{{- $port := int (index .root.Values.demo.ports .part) -}}
+https://{{ .root.Values.demo.host }}{{ if ne $port 443 }}:{{ $port }}{{ end }}
+{{- else -}}
+https://{{ include "stack.host" . }}.{{ .root.Values.tailnet }}
+{{- end -}}
+{{- end -}}
+
+{{- /* "true" for the one stack that is the public demo, empty for the rest. */ -}}
+{{- define "stack.isDemo" -}}
+{{- if and .Values.demo.slug (eq .Values.demo.slug .Values.slug) }}true{{ end -}}
+{{- end -}}
 
 {{- define "stack.labels" -}}
 app.kubernetes.io/part-of: preview-stack
@@ -21,8 +33,10 @@ securityContext:
 {{- end -}}
 
 {{- /* Its own name on the tailnet, and nowhere else: no Funnel. These run the
-     dev sign-in, which makes anyone who reaches them the owner. */ -}}
+     dev sign-in, which makes anyone who reaches them the owner. The demo has
+     none of these: it is published from a node instead (values.yaml). */ -}}
 {{- define "stack.ingress" -}}
+{{- if not (include "stack.isDemo" .root) }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -40,4 +54,5 @@ spec:
   tls:
     - hosts:
         - {{ include "stack.host" . }}
+{{- end }}
 {{- end -}}
