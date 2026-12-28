@@ -13,6 +13,12 @@
 # 22" iptables rule doesn't apply to hostPort DNAT - and the OCI security
 # list allows all TCP.
 #
+# The load balancer's own settings live in Oracle Cloud, not here. Its health
+# check must need a real reply: HTTPS on 443, path /, expecting Traefik's 404,
+# every 5s, 2 failures. A plain TCP check is fooled by a crashed node, whose
+# kernel can still accept connections, and sent it 40% of visitors for as long
+# as it was down. With this check they stop after about 10s (2026-12-28).
+#
 # No state: certificates come from cert-manager (cert-manager.yaml) as
 # Secrets, so there is no acme.json volume pinning Traefik to one node.
 apiVersion: helm.cattle.io/v1
