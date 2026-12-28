@@ -11,6 +11,7 @@ Each file is a child Application, so each thing gets its own sync status:
 |------|------|--------------------------|
 | `sealed-secrets.yaml` | Sealed Secrets controller ([ADR 0006](../../docs/decisions/0006-cluster-secrets.md)) | upstream Helm chart |
 | `traefik.yaml` | Not an Application: values for k3s's bundled Traefik — one replica on each oracle node behind the OCI load balancer, the public front door | k3s HelmChart in `kube-system` |
+| `coredns.yaml` | Not an Application: a second copy of cluster DNS on oracle2, beside the one k3s runs. Match its image after a k3s upgrade | here |
 | `cloudnative-pg.yaml` | CloudNativePG operator ([ADR 0007](../../docs/decisions/0007-sms-api-placement-and-ha.md)) | upstream Helm chart |
 | `sms-api.yaml` | SMS API (`main`) | `deploy/` in [SMS_Scrapers_API](https://github.com/BenMcD23/SMS_Scrapers_API) |
 | `chatbot.yaml` | Docs assistant (RAG), cluster-internal, called by the SMS API | `deploy/` in [RAFAC-Chatbot](https://github.com/BenMcD23/RAFAC-Chatbot) |
