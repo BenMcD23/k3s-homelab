@@ -2,8 +2,8 @@
 # Traefik). Manifests live in k8s/ of DofE-app, which is private: Argo CD
 # reads it with the deploy key in expedition-repo.sealed.yaml (ADR 0009).
 # The app and its database run on both oracle nodes, one copy on each, and the
-# nightly backup is on home. tailscale-failover.yaml moves its address when a
-# node is lost. The images are loaded onto both nodes by k8s/release.sh there,
+# nightly backup is on home. Its address is served from both nodes too
+# (tailscale-proxies.yaml). The images are loaded onto both nodes by k8s/release.sh there,
 # not pulled.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
