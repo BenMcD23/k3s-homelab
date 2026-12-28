@@ -1,0 +1,55 @@
+{{- if include "stack.isDemo" . }}
+# The demo's way in from `tailscale funnel` on the node that publishes it. Its
+# tailscaled can't reach the Services itself: it marks its own traffic to stay
+# out of the tailnet, and the pods on home are reached over the tailnet
+# (flannel over tailscale0), so the connection hangs. An ordinary process on
+# the same node has no such mark. Listens on loopback only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-relay
+  namespace: pv-{{ .Values.slug }}
+  labels:
+    {{- include "stack.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Two can't hold the same host ports.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: demo-relay
+  template:
+    metadata:
+      labels:
+        app: demo-relay
+    spec:
+      hostNetwork: true
+      # So a host-network pod still resolves the Services by name.
+      dnsPolicy: ClusterFirstWithHostNet
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: {{ .Values.demo.node }}
+      priorityClassName: preview
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        {{- range $part, $port := .Values.demo.relayPorts }}
+        - name: {{ $part }}
+          image: alpine/socat:1.8.0.3
+          args:
+            - TCP-LISTEN:{{ int $port }},bind=127.0.0.1,fork,reuseaddr
+            - TCP:{{ $part }}.pv-{{ $.Values.slug }}.svc.cluster.local:{{ if eq $part "api" }}8000{{ else }}3000{{ end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              memory: 128Mi
+        {{- end }}
+{{- end }}

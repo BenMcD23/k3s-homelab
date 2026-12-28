@@ -13,12 +13,18 @@ tailnet: tail02e471.ts.net
 
 # The one stack that is a public demo: named sign-in with a passcode instead of
 # the dev sign-in (SMS_Scrapers_API docs/demo.md, ADR 0010 "The demo"). Set slug
-# to "" when it's over. The host is oracle2, which publishes the three Services
-# with `tailscale funnel`; Funnel only offers these ports.
+# to "" when it's over. The node is oracle2, which publishes ports with
+# `tailscale funnel` (Funnel only offers these three), each going to a relay on
+# its loopback (templates/demo-relay.yaml).
 demo:
   slug: feature-magical-mccarthy-do35ks
+  node: oracle2
   host: k8s-node-655057.tail02e471.ts.net
   ports:
     sms: 443
     portal: 8443
     api: 10000
+  relayPorts:
+    sms: 18011
+    portal: 18012
+    api: 18010

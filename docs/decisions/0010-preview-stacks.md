@@ -75,9 +75,11 @@ aren't on the tailnet. It differs in three ways:
   namespace, with keys `people.json` and `auth-secret`. It is made by hand and
   isn't in git, sealed or not: it holds real names, some of under-18s. Without
   it no pod starts, so the stack can't be public with the dev sign-in on.
-- It has no Ingresses. oracle2's own tailscaled publishes the three Services
+- It has no Ingresses. oracle2's own tailscaled publishes the three apps
   with `tailscale funnel --bg`, on ports 443 (SMS site), 8443 (portal) and
-  10000 (API). The operator's proxy pods can't: their MTU makes Funnel crawl
+  10000 (API). Each goes to a relay pod on oracle2's loopback, since tailscaled
+  can't reach pods on another node by itself
+  (`previews/stack/templates/demo-relay.yaml`). The operator's proxy pods can't: their MTU makes Funnel crawl
   or fail (`clusters/prod/traefik.yaml`).
 - Taking it down is by hand too: `sudo tailscale funnel reset` on oracle2, then
   set `demo.slug` to `""`, then remove the label, which deletes the Secret.
