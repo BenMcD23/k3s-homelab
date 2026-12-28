@@ -455,10 +455,20 @@ policy](https://login.tailscale.com/admin/acls):
 }
 ```
 
+and let its proxies serve shared addresses without approval by hand:
+
+```json
+"autoApprovers": {
+  "services": { "tag:k8s": ["tag:k8s"] }
+}
+```
+
 **2. Create an OAuth client** at [Settings →
 OAuth](https://login.tailscale.com/admin/settings/oauth) with the
-**`auth_keys` write** scope and the **`tag:k8s-operator`** tag. The secret
-is shown once. Both halves go in SOPS:
+**`auth_keys`**, **`devices:core`** and **`services` write** scopes and the
+**`tag:k8s-operator`** tag. (`services` is for the addresses that two proxies
+share, `clusters/prod/tailscale-proxies.yaml`. Without it the operator logs
+"error creating Tailscale Service: not found (404)".) The secret is shown once. Both halves go in SOPS:
 
 ```yaml
 tailscale_oauth_client_id: ...
