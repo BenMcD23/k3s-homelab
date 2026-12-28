@@ -45,7 +45,7 @@ next.
 | Alias      | Hostname      | User        | Arch    | Notes |
 |------------|---------------|-------------|---------|-------|
 | `home`     | `home-server` | `ben`       | amd64   | Lenovo M70q, i5-10400T, 16GB. Reliable home LAN. Founding etcd member. |
-| `squadron` | `317server`   | `server317` | amd64   | i7-4790K, GTX 1070, 16GB. Remote site on WiFi. Best CPU and the only GPU, but the connection is unreliable and it could drop off. **Agent only** since 2026-10-02 (ADR 0008). |
+| `squadron` | `317server`   | `server317` | amd64   | i7-4790K, GTX 1070, 16GB. Remote site on WiFi. Best CPU and the only GPU, but the connection is unreliable and it could drop off. **Agent only** since 2026-10-02 (ADR 0008). Runs the CI runners, in a VM (ADR 0012). Two empty disks: `/mnt/hdd` (1TB) and `/mnt/ssd2` (58GB). |
 | `oracle`   | `k8s-node`    | `ubuntu`    | aarch64 | OCI A1.Flex, 1 OCPU / 6GB. **Already provisioned — never recreate**, Ampere capacity is scarce. |
 | `oracle2`  | `k8s-node-655057` | `ubuntu` | aarch64 | OCI A1.Flex, 1 OCPU / 6GB, FAULT-DOMAIN-2 (oracle is in 3). Added 2026-10-02 to take squadron's etcd vote. Display name in the OCI console is also "k8s node". |
 
