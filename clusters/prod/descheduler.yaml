@@ -1,0 +1,56 @@
+# Spreads an app's copies out again after a dead node comes back. Kubernetes
+# only looks at spread when it places a pod, so with oracle down both copies
+# of everything move to oracle2 and stay there, and losing oracle2 next would
+# take the app down (seen in the power-loss test, 2026-12-28).
+#
+# Only that one rule, and only for the namespaces listed. It moves a pod only
+# when it breaks its own maxSkew, so on a normal day it does nothing.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: descheduler
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://kubernetes-sigs.github.io/descheduler/
+    chart: descheduler
+    targetRevision: 0.33.0 # follows the Kubernetes minor version, 1.33
+    helm:
+      valuesObject:
+        schedule: "*/5 * * * *"
+        startingDeadlineSeconds: 120
+        successfulJobsHistoryLimit: 1
+        activeDeadlineSeconds: 120
+        nodeSelector:
+          role: interactive
+        resources:
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {cpu: 500m, memory: 256Mi}
+        # Replaces the chart's list of profiles, which does much more.
+        deschedulerPolicy:
+          profiles:
+            - name: spread
+              pluginConfig:
+                - name: DefaultEvictor
+                  args:
+                    # Never evict a pod that has nowhere better to go.
+                    nodeFit: true
+                    minReplicas: 2
+                - name: RemovePodsViolatingTopologySpreadConstraint
+                  args:
+                    namespaces:
+                      include: [expedition]
+                    constraints: [DoNotSchedule]
+              plugins:
+                balance:
+                  enabled: [RemovePodsViolatingTopologySpreadConstraint]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: descheduler
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
