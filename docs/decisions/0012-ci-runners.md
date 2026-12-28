@@ -35,9 +35,10 @@ would run code here. `setup.sh` refuses.
 
 ## Working with it
 ```bash
-infra/ci-runner/setup.sh ben@home BenMcD23/DofE-app     # make it, or rebuild the runners after a change
-ssh ben@home sudo incus list                            # is it on?
-ssh ben@home sudo incus exec ci -- docker logs runners-heavy-1 --tail 50
+# make it, or rebuild the runners after a change
+infra/ci-runner/setup.sh ben@home-server BenMcD23/DofE-app home
+ssh ben@home-server sudo incus list                     # is it on?
+ssh ben@home-server sudo incus exec ci -- docker logs runners-heavy-1 --tail 50
 ```
 
 ## Consequences
@@ -49,4 +50,21 @@ ssh ben@home sudo incus exec ci -- docker logs runners-heavy-1 --tail 50
   a job is running.
 - **One job can leave files for the next**, and both have full rights inside the
   VM. That is accepted for one repository of one owner.
-- **Moving it to squadron** is the same command with another node.
+- **Moving it to squadron** is the same command with another node, below.
+
+## Moving to squadron
+squadron has 8 threads and 16GB and is almost idle, so home gets its 8GiB back.
+Its link is worse: while it is offline there is no CI, but nothing live stops.
+The VM gets 45GiB there. With 55GiB, a full one would leave Kubernetes so
+little that it evicts pods, and `host.sh` refuses.
+
+```bash
+# 1. Make the runners there. home's stay registered under their own names.
+infra/ci-runner/setup.sh server317@317server BenMcD23/DofE-app squadron 45GiB
+# 2. Stop home's, also after a reboot and at 04:40, so that jobs go to squadron.
+ssh ben@home-server 'sudo systemctl disable --now ci-restart.timer && sudo incus config set ci boot.autostart=false && sudo incus stop ci'
+# 3. Run all of the CI, with the Android build. To go back, stop squadron's the same way and:
+ssh ben@home-server 'sudo incus config set ci boot.autostart=true && sudo incus start ci && sudo systemctl enable --now ci-restart.timer'
+```
+
+Delete home's VM only when squadron has done well for a week or so.

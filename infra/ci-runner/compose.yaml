@@ -12,12 +12,12 @@ x-runner: &runner
 services:
   heavy:
     <<: *runner
-    hostname: home-heavy
+    hostname: "${NODE:-home}-heavy"
     environment: { REPO: "${REPO:-}", RUNNER_TOKEN: "${RUNNER_TOKEN:-}", LABELS: heavy }
     volumes: [heavy-docker:/var/lib/docker, heavy-home:/home/runner]
   light:
     <<: *runner
-    hostname: home-light
+    hostname: "${NODE:-home}-light"
     environment: { REPO: "${REPO:-}", RUNNER_TOKEN: "${RUNNER_TOKEN:-}", LABELS: light }
     volumes: [light-docker:/var/lib/docker, light-home:/home/runner]
 volumes: { heavy-docker: , heavy-home: , light-docker: , light-home: }

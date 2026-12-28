@@ -2,6 +2,15 @@
 # On the node, as root: Incus, a network without a way into ours, and the VM. Called by setup.sh.
 set -euo pipefail
 cd "$(dirname "$0")"
+disk=${1:?size of the disk, such as 55GiB}
+
+[ -e /dev/kvm ] || { echo "No /dev/kvm: turn on virtualization (VT-x or AMD-V) in the BIOS of this machine" >&2; exit 1; }
+if ! { command -v incus && incus info ci; } >/dev/null 2>&1; then
+  # Kubernetes evicts pods when less than 5% of the disk is free. A full VM has to leave twice that.
+  read -r size free < <(df --block-size=1M --output=size,avail /var/lib | tail -1)
+  most=$(((free - size / 10) / 1024))
+  [ "${disk%GiB}" -le "$most" ] || { echo "A VM of $disk does not fit: at most ${most}GiB here" >&2; exit 1; }
+fi
 
 if ! command -v incus >/dev/null; then
   # Suspended, or apt restarts k3s when a library that it uses is new.
@@ -32,7 +41,7 @@ if ! incus info ci >/dev/null 2>&1; then
   incus init images:ubuntu/24.04/cloud ci --vm --no-profiles --storage default \
     -c limits.cpu=8 -c limits.memory=8GiB -c boot.autostart=true
   incus config device add ci eth0 nic network=cibr0 name=eth0
-  incus config device override ci root size=55GiB 2>/dev/null || incus config device set ci root size=55GiB
+  incus config device override ci root size="$disk" 2>/dev/null || incus config device set ci root size="$disk"
   # etcd is on the same disk and needs it to be quick.
   incus config device set ci root limits.read=300MB limits.write=150MB
   incus config set ci cloud-init.user-data - <cloud-init.yaml
