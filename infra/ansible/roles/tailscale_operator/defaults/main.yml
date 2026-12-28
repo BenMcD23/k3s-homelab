@@ -44,7 +44,7 @@ tailscale_operator_edge_proxy_class: edge
 # instead; tailnet-only proxies are fine on IPv4.
 tailscale_operator_proxy_mtu: 1150
 
-# OAuth client for the operator, from SOPS. Needs the auth_keys write scope
+# OAuth client for the operator, from SOPS. Needs the auth_keys, devices:core and services write scopes
 # and the tag:k8s-operator tag - see the README.
 tailscale_operator_oauth_client_id: "{{ tailscale_oauth_client_id | default('') }}"
 tailscale_operator_oauth_client_secret: "{{ tailscale_oauth_client_secret | default('') }}"

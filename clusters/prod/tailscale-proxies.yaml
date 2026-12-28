@@ -1,0 +1,40 @@
+# Two Tailscale proxies, one on each oracle node, that serve the same addresses.
+# When a node is lost the other one carries on, within about 20 seconds.
+#
+# An Ingress uses them with the annotation `tailscale.com/proxy-group: edge-ha`.
+# The operator then makes a Tailscale Service for its name, which needs the
+# `services` scope on the OAuth client and an autoApprover in the ACL policy
+# (README, "Before the first run"). Giving an address that exists to them takes
+# it down for two or three minutes, while they get a certificate of their own.
+#
+# Not for Funnel.
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: edge-ha
+spec:
+  statefulSet:
+    pod:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - { key: kubernetes.io/hostname, operator: In, values: [oracle, oracle2] }
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: { tailscale.com/parent-resource: edge-ha, tailscale.com/parent-resource-type: proxygroup }
+      tailscaleContainer:
+        env:
+          - { name: TS_DEBUG_MTU, value: "1150" }
+---
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyGroup
+metadata:
+  name: edge-ha
+spec:
+  type: ingress
+  replicas: 2
+  proxyClass: edge-ha
