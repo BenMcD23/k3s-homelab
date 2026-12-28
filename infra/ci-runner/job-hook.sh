@@ -7,4 +7,6 @@ docker volume prune -af >/dev/null
 docker network prune -f >/dev/null
 docker image prune -af --filter until=168h >/dev/null
 docker builder prune -af --max-used-space 5GB >/dev/null
+# A week is too long to keep images when a day of jobs can fill the disk. Past 70%, the caches go.
+[ "$(df --output=pcent /var/lib/docker | tail -1 | tr -dc 0-9)" -lt 70 ] || docker system prune -af >/dev/null
 exit 0
