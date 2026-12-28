@@ -1,8 +1,10 @@
 # Expedition Ops, production settings, on the tailnet only (no Funnel, no
 # Traefik). Manifests live in k8s/ of DofE-app, which is private: Argo CD
 # reads it with the deploy key in expedition-repo.sealed.yaml (ADR 0009).
-# Everything runs on oracle except the backups, which are kept on home. The
-# images are loaded onto the nodes by k8s/release.sh there, not pulled.
+# The app and its database run on both oracle nodes, one copy on each, and the
+# nightly backup is on home. tailscale-failover.yaml moves its address when a
+# node is lost. The images are loaded onto both nodes by k8s/release.sh there,
+# not pulled.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
