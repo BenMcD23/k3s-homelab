@@ -10,3 +10,15 @@ portalImage: ""
 # The tailnet the Tailscale operator names devices in. Change it with
 # argocd_tailnet in the Ansible inventory (README, "A nicer URL").
 tailnet: tail02e471.ts.net
+
+# The one stack that is a public demo: named sign-in with a passcode instead of
+# the dev sign-in (SMS_Scrapers_API docs/demo.md, ADR 0010 "The demo"). Set slug
+# to "" when it's over. The host is oracle2, which publishes the three Services
+# with `tailscale funnel`; Funnel only offers these ports.
+demo:
+  slug: feature-magical-mccarthy-do35ks
+  host: k8s-node-655057.tail02e471.ts.net
+  ports:
+    sms: 443
+    portal: 8443
+    api: 10000
