@@ -28,6 +28,13 @@ spec:
       role: edge
     deployment:
       replicas: 2
+    # Each oracle node serves only from its own copy. By default it shares
+    # visitors with the other node's, so with one node dead the survivor sent
+    # half of them there too until Kubernetes noticed (~50s), and failed the
+    # load balancer's health checks itself (power-loss test, 2026-12-28).
+    service:
+      spec:
+        externalTrafficPolicy: Local
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
