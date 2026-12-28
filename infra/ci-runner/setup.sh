@@ -1,7 +1,7 @@
 #!/bin/bash
 # GitHub Actions runners for one private repository, in a VM of their own (ADR 0012).
 #
-#   infra/ci-runner/setup.sh server317@317server BenMcD23/DofE-app squadron 45GiB
+#   infra/ci-runner/setup.sh server317@317server BenMcD23/DofE-app squadron 120GiB
 #   infra/ci-runner/setup.sh ben@home-server     BenMcD23/DofE-app home
 #
 # The third is what the runners are called on GitHub: <node>-heavy and <node>-light. The fourth is the disk of a new VM.

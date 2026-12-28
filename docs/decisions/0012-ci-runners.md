@@ -55,12 +55,12 @@ ssh ben@home-server sudo incus exec ci -- docker logs runners-heavy-1 --tail 50
 ## Moving to squadron
 squadron has 8 threads and 16GB and is almost idle, so home gets its 8GiB back.
 Its link is worse: while it is offline there is no CI, but nothing live stops.
-The VM gets 45GiB there. With 55GiB, a full one would leave Kubernetes so
-little that it evicts pods, and `host.sh` refuses.
+The VM gets 120GiB there: Ubuntu had left half of the SSD unallocated, and since
+2026-12-28 the root volume takes all of it (`lvextend -r -l +100%FREE`).
 
 ```bash
 # 1. Make the runners there. home's stay registered under their own names.
-infra/ci-runner/setup.sh server317@317server BenMcD23/DofE-app squadron 45GiB
+infra/ci-runner/setup.sh server317@317server BenMcD23/DofE-app squadron 120GiB
 # 2. Stop home's, also after a reboot and at 04:40, so that jobs go to squadron.
 ssh ben@home-server 'sudo systemctl disable --now ci-restart.timer && sudo incus config set ci boot.autostart=false && sudo incus stop ci'
 # 3. Run all of the CI, with the Android build. To go back, stop squadron's the same way and:
