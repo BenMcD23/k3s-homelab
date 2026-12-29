@@ -1,7 +1,7 @@
 ---
 # Same release and installer as the servers (roles/k3s_server). Agents must
 # not run a newer k3s than the servers.
-k3s_agent_version: "v1.33.5+k3s1"
+k3s_agent_version: "v1.36.8+k3s1"
 k3s_agent_install_script_url: https://get.k3s.io
 k3s_agent_install_script_path: /usr/local/bin/k3s-install.sh
 

@@ -36,7 +36,7 @@ spec:
       dnsPolicy: Default
       containers:
         - name: coredns
-          image: rancher/mirrored-coredns-coredns:1.12.3
+          image: rancher/mirrored-coredns-coredns:1.15.0
           args: [-conf, /etc/coredns/Corefile]
           ports:
             - {name: dns, containerPort: 53, protocol: UDP}

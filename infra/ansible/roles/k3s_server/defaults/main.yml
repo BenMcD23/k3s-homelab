@@ -1,7 +1,7 @@
 ---
 # k3s release to install
 #   https://github.com/k3s-io/k3s/releases
-k3s_server_version: "v1.33.5+k3s1"
+k3s_server_version: "v1.36.8+k3s1"
 
 # Fetched only when the installed version differs from the pin above. The
 # script is unversioned, but it installs the pinned release and checks the
