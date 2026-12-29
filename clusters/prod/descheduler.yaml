@@ -15,7 +15,7 @@ spec:
   source:
     repoURL: https://kubernetes-sigs.github.io/descheduler/
     chart: descheduler
-    targetRevision: 0.33.0 # follows the Kubernetes minor version, 1.33
+    targetRevision: 0.36.0 # follows the Kubernetes minor version, 1.36
     helm:
       valuesObject:
         schedule: "*/5 * * * *"

@@ -319,6 +319,15 @@ underneath you. Bump that one line to upgrade deliberately; the installer
 replaces the binary and restarts the service, and the config file is left
 alone.
 
+Go one minor version at a time, one server at a time, servers before
+squadron. Before each minor, render `clusters/prod/traefik.yaml` against the
+new release's bundled Traefik chart and compare the output: a renamed setting
+is dropped without an error (the HTTP redirect was, 2026-12-28). Afterwards
+match `clusters/prod/coredns.yaml` and `descheduler.yaml` to the new version.
+
+On the oracle nodes the stock `FORWARD ... REJECT` sits above flannel's accept
+rule, so their pods are unreachable for about 45s while k3s restarts.
+
 ### Things not decided yet
 
 - `k3s_server_disable` is empty, so traefik, servicelb, local-path and
