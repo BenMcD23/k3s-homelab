@@ -22,8 +22,8 @@ spec:
         slug: demo
         branch: main
         pullRequests: ""
-        apiImage: ghcr.io/benmcd23/sms_scrapers_api@sha256:5762aa492f8258764ca8d5e79513f6b735410fe1525ff61cdc9863e84bc11cb9
-        siteImage: ghcr.io/benmcd23/317_sms_site@sha256:0244ef693618a0944a0b3374011c9a1801aca9ddeca2a7ffe812787211b2981c
+        apiImage: ghcr.io/benmcd23/sms_scrapers_api@sha256:c56eb7e1a35a0d2b978f1066939a7b1abce8d6bbfcebfa0d7988d6895d725b91
+        siteImage: ghcr.io/benmcd23/317_sms_site@sha256:2c2eb9867de74d7355bf930a6c1dffe25eced3934223be4560ba1abf8759f11b
         portalImage: ghcr.io/benmcd23/317_cadet_portal@sha256:c31711e535a29f364ccca9cee0d4288fe3985709ac252b53fd46ddfec311c49f
   destination:
     server: https://kubernetes.default.svc
